@@ -80,20 +80,22 @@ class MainScreen(Gtk.VBox):
         lessonbtn.connect('clicked', self.lesson_clicked_cb)
         lessonbtn.modify_bg(Gtk.StateType.NORMAL, Gdk.Color.parse('#60b060')[1])
         
-        # Load lessons for this language.
+        # Load lessons for this language: the ones saved with "Save
+        # Lessons to Activity" first, then the ones in the bundle.
         code = locale.getdefaultlocale()[0] or 'en_US'
-        lessons_path = os.path.join(sugar3.activity.activity.get_bundle_path(), 'lessons')
-        lessons_file = os.path.join(lessons_path, code + '.lessons')
-        if os.path.isfile(lessons_file):
-            self.load_lessons(lessons_file)
-        else:
-            code = code[0:2]
+        lessons_paths = [
+            os.path.join(sugar3.activity.activity.get_activity_root(), 'data', 'lessons'),
+            os.path.join(sugar3.activity.activity.get_bundle_path(), 'lessons')]
+        for lessons_path in lessons_paths:
             lessons_file = os.path.join(lessons_path, code + '.lessons')
+            if not os.path.isfile(lessons_file):
+                lessons_file = os.path.join(lessons_path, code[0:2] + '.lessons')
             if os.path.isfile(lessons_file):
                 self.load_lessons(lessons_file)
-            else:
-                # Fallback to en_US lessons if none found.
-                self.load_lessons('lessons/en_US.lessons')
+                break
+        else:
+            # Fallback to en_US lessons if none found.
+            self.load_lessons('lessons/en_US.lessons')
 
         # We cannot run without lessons.
         if not len(self.lessons):

@@ -328,7 +328,13 @@ class EditLessonListScreen(Gtk.VBox):
 
     def set_default_clicked_cb(self, btn):
         code = locale.getdefaultlocale()[0] or 'en_US'
-        path = sugar3.activity.activity.get_bundle_path() + '/lessons/%s.lessons' % code
+        # The bundle can be read-only, for example when installed in
+        # /usr/share/sugar/activities, so save to the activity's data
+        # folder, where MainScreen looks for lessons first.
+        lessons_dir = os.path.join(
+            sugar3.activity.activity.get_activity_root(), 'data', 'lessons')
+        os.makedirs(lessons_dir, exist_ok=True)
+        path = os.path.join(lessons_dir, '%s.lessons' % code)
         
         fd = open(path, 'w')
         
