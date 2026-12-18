@@ -35,6 +35,11 @@ from layouts.olpcm import OLPCM_LAYOUT
 # Tweaking variables.
 HAND_YOFFSET = -15
 
+# Width / height ratio of the keyboard image on the original OLPC XO
+# display (1200x900, keyboard takes 30% of the screen height).  The hand
+# artwork was designed for this ratio, so keep it on other displays.
+KEYBOARD_ASPECT_RATIO = 1200.0 / 270.0
+
 # Unicode symbol for the paragraph key.
 PARAGRAPH_CODE = '\xb6'
 
@@ -112,6 +117,15 @@ def _is_olpcm_model():
         if line.startswith('model:'):
             code = line.split()[1]
     return code == 'olpcm'
+
+def get_keyboard_size(max_width, max_height):
+    """Returns the largest (width, height) that fits in the given area
+       while keeping the keyboard's original aspect ratio, so the keyboard
+       and hands are not distorted on wide or tall displays."""
+    width = min(max_width, int(max_height * KEYBOARD_ASPECT_RATIO))
+    height = min(max_height, int(width / KEYBOARD_ASPECT_RATIO))
+    return max(width, 1), max(height, 1)
+
 
 def get_layout():
     if _is_olpcm_model():
@@ -400,7 +414,12 @@ class KeyboardWidget(KeyboardData, Gtk.DrawingArea):
             k['key-width'] = int(k['key-width'] * width_scale)
             k['key-height'] = int(k['key-height'] * height_scale)
 
-    def _draw_key(self, k, cr):
+    def _get_draw_offset(self):
+        """Returns the (x, y) offset at which the keyboard image is drawn,
+           so that it is centred in the widget.  The keys and the hand
+           overlays must both use this offset, otherwise the fingers do not
+           line up with the keys when the widget is larger or smaller than
+           the keyboard image (e.g. on screens bigger than the XO's)."""
         bounds = self.get_allocation()
 
         # HACK: this is a hack used when the widget is not shown yet,
@@ -408,10 +427,13 @@ class KeyboardWidget(KeyboardData, Gtk.DrawingArea):
         # and the key will be outside the canvas. This is used only
         # for the first key that appears below the instructions
         if bounds.x == -1:
-            screen_x = screen_y = 0
-        else:
-            screen_x = int(bounds.width - self.image.width) / 2
-            screen_y = int(bounds.height - self.image.height) / 2
+            return 0, 0
+
+        return ((bounds.width - self.image.width) // 2,
+                (bounds.height - self.image.height) // 2)
+
+    def _draw_key(self, k, cr):
+        screen_x, screen_y = self._get_draw_offset()
 
         x1 = k['key-x'] + screen_x
         y1 = k['key-y'] + screen_y
@@ -486,19 +508,16 @@ class KeyboardWidget(KeyboardData, Gtk.DrawingArea):
 
                 # TODO: Do something about ALTGR.
 
-        bounds = self.get_allocation()
+        # Draw the hands at the same offset as the keys so they line up.
+        screen_x, screen_y = self._get_draw_offset()
 
-        cr.save()
-        Gdk.cairo_set_source_pixbuf(cr, lhand_image, 0, 0)
-        cr.rectangle(0, 0, lhand_image.get_width(),
-                     lhand_image.get_height())
-        cr.paint()
-
-        cr.restore()
-        Gdk.cairo_set_source_pixbuf(cr, rhand_image, 0, 0)
-        cr.rectangle(0, 0, rhand_image.get_width(),
-                     rhand_image.get_height())
-        cr.paint()
+        for hand_image in (lhand_image, rhand_image):
+            cr.save()
+            Gdk.cairo_set_source_pixbuf(cr, hand_image, screen_x, screen_y)
+            cr.rectangle(screen_x, screen_y, hand_image.get_width(),
+                         hand_image.get_height())
+            cr.fill()
+            cr.restore()
 
     def _draw_cb(self, area, cr):
         # Draw the keys.

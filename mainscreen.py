@@ -107,8 +107,10 @@ class MainScreen(Gtk.VBox):
         self.lessons = sorted(self.lessons, key=lambda x: x['order']) # replace sort with sorted for faster exec
 
         # Load all the keyboard images.
-        width = int(Gdk.Screen.width())
-        height = int(Gdk.Screen.height()*0.3)
+        # Keep the keyboard's aspect ratio so it looks the same on any
+        # display resolution (see keyboard.get_keyboard_size).
+        width, height = keyboard.get_keyboard_size(
+            int(Gdk.Screen.width()), int(Gdk.Screen.height() * 0.3))
 
         self.keyboard_images = keyboard.KeyboardImages(width, height)
         
